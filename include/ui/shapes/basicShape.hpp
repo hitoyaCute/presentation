@@ -9,73 +9,57 @@
 namespace MEU {
 namespace Shape {
 
-struct CircleGenerator {
-    const float da; // the delta a 
-    const float radius;
-    
-    CircleGenerator(const uint32_t quality_, const float radius_);
-
-    // finction that returns the i'th point of the circle
-    constexpr sf::Vector2f get_point(const uint32_t i) const;
-};
-
-struct RoundedRectGenerator {
-    const float da; // 
-    const float radius;
-    const uint32_t quality;
-    const sf::Vector2f size;
-    const sf::Vector2f centers[4];
-
-    RoundedRectGenerator(const sf::Vector2f& size_,
-                         const float radius_,
-                         const uint32_t quality_);
-
-    // method that returns the ith point of the rounded rectangle
-    constexpr sf::Vector2f get_point(const uint32_t i) const;
-
-};
-
-// populate a VertexArray with points of a circle
-// args:
-// \ \ VertexArray arr: the array will be populated
-// \ \ uint32_t quality: the ammount of vertex
-// \ \ float radius: the radius of the circle
-// \ \ Vector2f pos: position of the origin on where to draw the shape
-// \ \ Color color: what color to give the circle
+///////////////////////////////////////////////////////////////////////
+/// modify the passed vertex array to contain circle shape
+///
+/// params:
+/// arr     - where to place circle vertex
+/// quality - ammount of vertex
+/// radius  - range from the position
+/// pos     - where to place the circle, origin is center
+/// color   - what color to fill the circle
+///////////////////////////////////////////////////////////////////////
 void CreateCircle(sf::VertexArray& arr,
                  const uint32_t quality,
                  const float radius,
                  const sf::Vector2f& pos,
                  const sf::Color& color = sf::Color{50,50,50});
-// populate a VertexArray with points of a rounded rectangle
-// args:
-// \ \ VertexArray arr: the array will be populated
-// \ \ uint32_t quality: the ammount of vertex
-// \ \ float radius: the corner radius
-// \ \ Vector2f size: the size of the whole rectangle+radius
-// \ \ Vector2f pos: position of the origin on where to draw the shape
-// \ \ Color color: what color to give the rounded rect
+
+///////////////////////////////////////////////////////////////////////
+/// modify the passed vertex array to contain a filled rounded rectangle
+///
+/// params:
+/// arr     - where to place the rounded rectangle vertices
+/// quality - number of vertices used for each rounded corner (higher = smoother)
+/// radius  - corner radius of the rounded rectangle
+/// bound   - bounding rectangle defining the outer limits of the shape
+/// color   - fill color of the rounded rectangle
+///////////////////////////////////////////////////////////////////////
 void CreateRoundedRect(sf::VertexArray& arr,
                        const uint32_t quality,
                        const float radius,
-                       const sf::Vector2f& size,
-                       const sf::Vector2f& pos,
+                       const sf::FloatRect& bound,
                        const sf::Color& color = sf::Color{255,255,255});
-// populate a VertexArray with points of a rounded rectangle with border
-// args:
-// \ \ VertexArray arr: the array will be populated
-// \ \ uint32_t quality: the ammount of vertex
-// \ \ float corner_radius: the corner radius
-// \ \ float border_range: the distance of where the outer rect will sit
-// \ \ Vector2f size: the size of the whole rectangle+radius
-// \ \ Vector2f pos: position of the origin on where to draw the shape
-// \ \ Color color: what color to give the rounded rect
+
+///////////////////////////////////////////////////////////////////////
+/// modify the passed vertex array to contain the border (outline) of a
+/// rounded rectangle, drawn as a filled strip between an inner and outer
+/// rounded rectangle. The border can have different inner and outer colors.
+///
+/// params:
+/// arr         - where to place the border vertices
+/// quality     - number of vertices used for each rounded corner (higher = smoother)
+/// radius      - corner radius of the inner rounded rectangle (the hole)
+/// thickness   - thickness of the border (distance between inner and outer edges)
+/// bound       - bounding rectangle defining the inner limits of the border
+/// color_inner - color of the inner edge of the border (adjacent to the hole)
+/// color_outer - color of the outer edge of the border (adjacent to the bounding rectangle)
+///////////////////////////////////////////////////////////////////////
 void CreateRoundedRectBorder(sf::VertexArray& arr,
                              const uint32_t quality,
                              const float radius,
                              const float thickness,
-                             const sf::Vector2f& size,
-                             const sf::Vector2f& pos,
+                             const sf::FloatRect& bound,
                              const sf::Color& color_inner = sf::Color{50,50,50},
                              const sf::Color& color_outer = sf::Color{});
 }; // namespace Shapes

@@ -1,2 +1,8 @@
 /build
 /.cache
+*.perf-folded
+callgrind.out.67363
+perf.data
+perf.data.old
+gui_flamegraph.svg
+/FlameGraph

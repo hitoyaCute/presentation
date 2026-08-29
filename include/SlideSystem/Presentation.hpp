@@ -3,103 +3,99 @@
 #include <memory>
 #include <vector>
 #include <SFML/Graphics/Font.hpp>
-
 #include "Slide.hpp"
 #include "Context.hpp"
 
-// ----------------------------------------------------------------------------
-// Presentation manager
-// ----------------------------------------------------------------------------
+///////////////////////////////////////////////////////////////////////
+/// Presentation manager that orchestrates slide transitions.
+///
+/// The manager uses a state machine to handle slide lifecycle:
+/// - Idle      : no transition, current slide is stable.
+/// - Entering  : calling `onStart_update` on the new slide until it returns `true`.
+/// - Exiting   : calling `onExit_update` on the old slide until it returns `true`.
+///
+/// Transitions can be either:
+///   * Sequential (exit → enter) – old slide exits fully, then new enters.
+///   * Simultaneous (cross‑fade) – both phases run concurrently.
+/// The current implementation uses **simultaneous** transitions (common for cross‑fades).
+/// To change to sequential, modify the `update` logic.
+///////////////////////////////////////////////////////////////////////
 class Presentation {
+public:
+    ///////////////////////////////////////////////////////////////////////
+    /// Get the presentation context (font, dimensions, etc.)
+    ///////////////////////////////////////////////////////////////////////
+    Context& getContext();
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Add a slide to the presentation.
+    ///////////////////////////////////////////////////////////////////////
+    void addSlide(std::unique_ptr<Slide> slide);
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Start the presentation from the first slide.
+    ///////////////////////////////////////////////////////////////////////
+    void start();
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Switch to a specific slide index.
+    /// Triggers the exit phase on the current slide and the enter phase
+    /// on the target slide simultaneously.
+    ///////////////////////////////////////////////////////////////////////
+    void switchTo(size_t index);
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Advance to the next slide.
+    ///////////////////////////////////////////////////////////////////////
+    void next();
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Go to the previous slide.
+    ///////////////////////////////////////////////////////////////////////
+    void previous();
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Update the presentation state each frame.
+    /// \param dt  delta time in seconds.
+    ///
+    /// Depending on the current state, it calls the appropriate update
+    /// functions on the slides and checks their return values to advance
+    /// the transition.
+    ///////////////////////////////////////////////////////////////////////
+    void update(float dt);
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Render the current slide (or both during transition) to the window.
+    /// \param window  target render window.
+    ///
+    /// During a transition, both the old and new slides are drawn with
+    /// interpolated alpha values for a cross‑fade effect.
+    ///////////////////////////////////////////////////////////////////////
+    void draw(sf::RenderWindow& window);
+
+    ///////////////////////////////////////////////////////////////////////
+    /// Handle input events for navigation.
+    /// \param event  SFML event.
+    ///
+    /// Supported controls:
+    /// - Left click / Enter / Right arrow → next slide
+    /// - Right click / Left arrow → previous slide
+    ///////////////////////////////////////////////////////////////////////
+    void handleEvent(const sf::Event& event);
+
+private:
+    enum class State {
+        Idle,       // no transition, stable slide active
+        Entering,   // calling onStart_update on target slide
+        Exiting,    // calling onExit_update on current slide
+    };
+
     std::vector<std::unique_ptr<Slide>> slides;
     size_t currentIndex = 0;
     size_t nextIndex = 0;
-    bool transitioning = false;
-    float transitionProgress = 0.0f;
-    float transitionDuration = 1.0f;
+    State state = State::Idle;
     Context ctx;
     bool started = false;
 
-public:
-    Context& getContext() { return ctx; }
-
-    void addSlide(std::unique_ptr<Slide> slide) {
-        slides.push_back(std::move(slide));
-    }
-
-    void start() {
-        if (!slides.empty() && !started) {
-            currentIndex = 0;
-            slides[0]->onStart(ctx);
-            started = true;
-        }
-    }
-
-    void switchTo(size_t index) {
-        if (transitioning || index == currentIndex || index >= slides.size() || !started)
-            return;
-
-        if (currentIndex < slides.size())
-            slides[currentIndex]->onExit(ctx);
-        nextIndex = index;
-        slides[nextIndex]->onStart(ctx);
-        transitioning = true;
-        transitionProgress = 0.0f;
-    }
-
-    void next() {
-        if (currentIndex + 1 < slides.size())
-            switchTo(currentIndex + 1);
-    }
-
-    void previous() {
-        if (currentIndex > 0)
-            switchTo(currentIndex - 1);
-    }
-
-    void update(float dt) {
-        if (transitioning) {
-            transitionProgress += dt / transitionDuration;
-            if (transitionProgress >= 1.0f) {
-                transitionProgress = 1.0f;
-                transitioning = false;
-                currentIndex = nextIndex;
-            }
-        } else {
-            if (currentIndex < slides.size())
-                slides[currentIndex]->onUpdate(ctx, dt);
-        }
-    }
-
-    void draw(sf::RenderWindow& window) {
-        if (!started) return;
-
-        if (!transitioning) {
-            slides[currentIndex]->draw(window, ctx, 1.0f);
-        } else {
-            slides[currentIndex]->draw(window, ctx, 1.0f - transitionProgress);
-            slides[nextIndex]->draw(window, ctx, transitionProgress);
-        }
-    }
-
-    // SFML 3.1.0 event handling: pollEvent returns std::optional<Event>.
-    void handleEvent(const sf::Event& event) {
-        if (!started) return;
-
-        // Use std::visit or is/get methods. We'll use is/get.
-        if (auto* keyEvent = event.getIf<sf::Event::KeyPressed>()) {
-            if (keyEvent->scancode == sf::Keyboard::Scan::Right ||
-                keyEvent->scancode == sf::Keyboard::Scan::Enter) {
-                next();
-            } else if (keyEvent->scancode == sf::Keyboard::Scan::Left) {
-                previous();
-            }
-        } else if (auto* mouseEvent = event.getIf<sf::Event::MouseButtonPressed>()) {
-            if (mouseEvent->button == sf::Mouse::Button::Left) {
-                next();
-            } else if (mouseEvent->button == sf::Mouse::Button::Right) {
-                previous();
-            }
-        }
-    }
+    bool transitioning() const;
 };

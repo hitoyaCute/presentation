@@ -16,13 +16,17 @@ FetchContent_MakeAvailable(SFML)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
+    ./src/helpers.cpp
     ./src/slides_main.cpp
     ./src/ui/shapes/basicShape.cpp
+    ./src/SlideSystem/Presentation.cpp
 )
 # include headers sources
 target_include_directories(${PROJECT_NAME} PRIVATE "${PROJECT_SOURCE_DIR}")
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -g -fno-omit-frame-pointer")
+
 # link sfml libs
 set(SFML_LIBS SFML::Graphics SFML::Window SFML::System)
 target_link_libraries(${PROJECT_NAME} PRIVATE ${SFML_LIBS})
