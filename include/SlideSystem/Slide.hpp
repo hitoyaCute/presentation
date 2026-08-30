@@ -48,8 +48,6 @@ public:
     /// Render the slide content.
     /// \param window  target render window
     /// \param ctx     shared context
-    /// \param alpha   opacity factor (0.0 – transparent, 1.0 – opaque)
-    ///                used for cross‑fading during transitions.
     ///////////////////////////////////////////////////////////////////////
-    virtual void draw(sf::RenderWindow& window, const Context& ctx, float alpha) const = 0;
+    virtual void draw(sf::RenderWindow& window, const Context& ctx) const = 0;
 };

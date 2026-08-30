@@ -1,7 +1,10 @@
 #include "include/SlideSystem/Presentation.hpp"
+#include <memory>
 // ----------------------------------------------------------------------------
 // Public methods
 // ----------------------------------------------------------------------------
+
+static bool has_to_draw_next = 0;
 
 Context& Presentation::getContext() {
     return ctx;
@@ -58,6 +61,7 @@ void Presentation::update(float dt) {
             // Call exit update on current slide
             if (currentIndex < slides.size()) {
                 bool done = slides[currentIndex]->onExit_update(ctx, dt);
+                has_to_draw_next = done;
                 if (done) {
                     // Exit complete – switch to entering new slide
                     state = State::Entering;
@@ -97,18 +101,21 @@ void Presentation::draw(sf::RenderWindow& window) {
     if (state == State::Idle || state == State::Exiting) {
         // Draw current slide
         if (currentIndex < slides.size())
-            slides[currentIndex]->draw(window, ctx, 1.0f);
+            slides[currentIndex]->draw(window, ctx);
+        if (has_to_draw_next and nextIndex < slides.size()) {
+            has_to_draw_next = 0;
+            slides[nextIndex]->draw(window, ctx);
+        }
     } else if (state == State::Entering) {
         // Draw the new slide (which is now becoming active)
         if (nextIndex < slides.size())
-            slides[nextIndex]->draw(window, ctx, 1.0f);
+            slides[nextIndex]->draw(window, ctx);
     }
 }
 
 void Presentation::handleEvent(const sf::Event& event) {
     if (!started) return;
 
-    // Use SFML 3.1.0 event API with getIf()
     if (auto* keyEvent = event.getIf<sf::Event::KeyPressed>()) {
         if (keyEvent->scancode == sf::Keyboard::Scan::Right ||
             keyEvent->scancode == sf::Keyboard::Scan::Enter) {

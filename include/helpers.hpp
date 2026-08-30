@@ -5,7 +5,6 @@
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Text.hpp>
 #include <SFML/System/Vector2.hpp>
-#include <string_view>
 
 
 
@@ -17,8 +16,9 @@
 ///
 /// return the centered position where the pgorin is at top left
 ///////////////////////////////////////////////////////////////////////
-const sf::Vector2f calculateToCenter(const sf::FloatRect bound);
-
+constexpr sf::Vector2f calculateToCenter(const sf::FloatRect bound) {
+    return bound.position - (bound.size / 2.f);
+}
 ///////////////////////////////////////////////////////////////////////
 /// helper to set alpha of a text's fill color
 ///
@@ -53,29 +53,8 @@ void drawBackground(sf::RenderWindow &window,
 /// radius     - corner radius of the panel's rounded corners
 /// panelColor - fill color of the panel
 ///////////////////////////////////////////////////////////////////////
-void drawPanel(sf::RenderTarget &window, const sf::FloatRect &bound,
+void drawPanel(sf::RenderTarget &window, const sf::FloatRect bound,
                const float radius = 20.f,
                const sf::Color &panelColor = sf::Color(30, 40, 80, 200));
 
-struct sfText_info_t {
-    // view to the text
-    const std::string_view text;
-    // position of the text but the origin is the center
-    const sf::Vector2f position;
-    // what font to use
-    const sf::Font& font;
-    // size of the font
-    const unsigned int font_size = 30;
-    // color to fill the text
-    const sf::Color fill_color = {0,0,0};
-};
 
-
-///////////////////////////////////////////////////////////////////////
-/// draw a text
-///
-/// params:
-/// target - renter target
-/// text   - what to draw
-///////////////////////////////////////////////////////////////////////
-void drawTextCentered(sf::RenderTarget &target, const sfText_info_t text);

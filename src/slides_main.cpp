@@ -1,21 +1,41 @@
+#include <SFML/Graphics/PrimitiveType.hpp>
+#include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Text.hpp>
 #include <SFML/Graphics/CircleShape.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/System/Angle.hpp>
+#include <iterator>
 #include <memory>
+#include <cmath>
 #include <cstdint>
 #include <array>
 
+#include "include/ui/shapes/basicShape.hpp"
+#include "lib/C++_LIBS/Interpolated/Interpolated.hpp"
+#include "include/SlideSystem/Context.hpp"
 #include "include/SlideSystem/Slide.hpp"
 #include "include/slide_loader.hpp"
 #include "include/helpers.hpp"
+
+// dark              #0f141e
+constexpr sf::Color color_bg(15, 20, 30);
+// darkest           #0d1b2a
+constexpr sf::Color color_0{0x0d1b2aff};
+// darker            #1b263b
+constexpr sf::Color color_1{0x1b263bff};
+// dark              #415a77
+constexpr sf::Color color_2{0x415a77ff};
+// gray-like         #778da9
+constexpr sf::Color color_3{0x778da9ff};
+// light *literally  #e0e1dd
+constexpr sf::Color color_4{0xe0e1ddff};
 
 // ----------------------------------------------------------------------------
 // Slide: Introduction with animated motors, actuators and wheels
 // ----------------------------------------------------------------------------
 class Introduction : public Slide {
-private:
+public:
     // Animated components
     sf::CircleShape motorBody;
     sf::RectangleShape motorShaft;
@@ -31,8 +51,16 @@ private:
     sf::Vector2f actuatorPos;
     sf::Vector2f wheelPos;
 
-    bool initialized = false;
-    float time = 0.f;
+    // text
+    sf::Text title, names;
+
+    double time = 0.f;
+
+    // exit animation                              vert per corner   num of corner   outer and inner corner       extra to close it
+    static constexpr unsigned int border_quality = 16               * 4             * 2                           + 2;
+    sf::VertexArray border {sf::PrimitiveType::TriangleStrip, border_quality};
+
+    float closing_progress = 0;
 
     // Helper to apply alpha to a drawable's color
     template<typename T>
@@ -48,8 +76,20 @@ private:
         }
     }
 
-public:
-    Introduction() {
+    Introduction(const Context& ctx):title{ctx.font, "Motors, Actuators and Wheels", 60}, names{ctx.font, "John Doe\n" "Jane Smith\n" "Bob Johnson",28} {
+
+        // --- Title (centered, top) ---
+        title.setLineAlignment(sf::Text::LineAlignment::Left);
+        title.setFillColor(color_4);
+        title.setOrigin(title.getGlobalBounds().getCenter());
+        title.setPosition({ctx.windowWidth / 2.f, 140.f});
+
+        // --- Names (centered, below title) ---
+        names.setLineAlignment(sf::Text::LineAlignment::Center);
+        names.setFillColor(color_4 * color_3);
+        names.setOrigin(names.getGlobalBounds().getCenter());
+        names.setPosition({ctx.windowWidth / 2.f, 220.f});
+
         // --- Motor ---
         motorBody.setRadius(60.f);
         motorBody.setFillColor(sf::Color(100, 120, 200));
@@ -81,124 +121,319 @@ public:
             wheelSpokes[i].setOrigin({0.f, 2.f});
             wheelSpokes[i].setRotation(sf::degrees(i * 45.f));
         }
+
+
+        float w = ctx.windowWidth, h = ctx.windowHeight;
+        float centerX = w / 2.f;
+        float yBase = 450.f;
+
+        motorPos = {centerX - 320.f, yBase};
+        actuatorPos = {centerX, yBase};
+        wheelPos = {centerX + 320.f, yBase};
+
+        motorBody.setPosition(motorPos);
+        motorShaft.setPosition(motorPos);
+
+        actuatorBase.setPosition(actuatorPos);
+        actuatorPiston.setPosition(actuatorPos);
+
+        wheelBody.setPosition(wheelPos);
+        for (auto& spoke : wheelSpokes) {
+            spoke.setPosition(wheelPos);
+        }
     }
 
-    bool onStart_update(Context &, float) override {
-        // No entry animation
+    bool onStart_update(Context& ctx, float dt) override {
+        time = dt;
+        stable_update(ctx,dt);
         return true;
     }
 
-    bool onExit_update(Context &, float) override {
-        // No exit animation
-        return true;
+    bool onExit_update(Context& ctx, float dt) override {
+        stable_update(ctx,dt);
+
+        constexpr float duration = 1.3;
+
+        const double progress_normal = Interpolation::EasingFunc::easeOutExponential(closing_progress / duration);
+        closing_progress += dt;
+
+
+        const sf::Vector2f top_left        = {
+            (float)std::lerp(-10, ctx.windowWidth + 10, progress_normal),
+            (float)std::lerp(-10, ctx.windowHeight + 10, progress_normal)};
+
+        const sf::Vector2f bottom_right    = {
+            (float)std::lerp(ctx.windowWidth  + 10, ctx.windowWidth, progress_normal),
+            (float)std::lerp(ctx.windowHeight + 10, ctx.windowHeight, progress_normal)};
+        const sf::FloatRect inner_box_bound = {top_left, bottom_right - top_left};
+        
+        constexpr float outside_left = -900.f;
+        const     float thickness = top_left.x - outside_left;
+        //                             vert array,   vert count ,        corner radius            , border thikcness, pos and size   , inner  , outer color
+        MEU::Shape::CreateRoundedRectBorder(border, border_quality, inner_box_bound.size.x / 4.f, thickness       , inner_box_bound, color_0, color_0);
+
+        // exit when progress is done
+        if (closing_progress >= duration) {
+            closing_progress = 0;
+            border.clear();
+            border.resize(border_quality);
+            return true;
+        }
+        return false;
     }
 
     void stable_update(Context &ctx, float dt) override {
-        // Initialize positions once
-        if (!initialized) {
-            float w = ctx.windowWidth, h = ctx.windowHeight;
-            float centerX = w / 2.f;
-            float yBase = 450.f;
-
-            motorPos = {centerX - 320.f, yBase};
-            actuatorPos = {centerX, yBase};
-            wheelPos = {centerX + 320.f, yBase};
-
-            motorBody.setPosition(motorPos);
-            motorShaft.setPosition(motorPos);
-
-            actuatorBase.setPosition(actuatorPos);
-            actuatorPiston.setPosition(actuatorPos);
-
-            wheelBody.setPosition(wheelPos);
-            for (auto& spoke : wheelSpokes) {
-                spoke.setPosition(wheelPos);
-            }
-
-            initialized = true;
-        }
-
         time += dt;
 
         // Animate motor shaft rotation (120° per second)
-        motorShaft.setRotation(sf::degrees(std::fmod(time * 180.f, 360.f)));
+        motorShaft.setRotation(sf::degrees(std::fmod(time * 240.f, 360.f)));
 
         // Animate actuator piston: move up/down (range ±40)
-        float pistonOffset = 40.f * std::sin(time * 1.5f);
+        float pistonOffset = 80.f * std::sin(time * 1.5f);
         actuatorPiston.setPosition({actuatorPos.x, actuatorPos.y + pistonOffset});
 
         // Animate wheel spokes rotation (60° per second)
-        float angle = std::fmod(time * 30.f, 360.f);
+        float angle = std::fmod(time * 60.f, 360.f);
         for (size_t i = 0; i < 8; ++i) {
             wheelSpokes[i].setRotation(sf::degrees(i * 45.f + angle));
         }
     }
 
-    void draw(sf::RenderWindow &window, const Context &ctx, float alpha) const override {
+    void draw(sf::RenderWindow &window, const Context &ctx) const override {
         // --- Background ---
         drawBackground(window, sf::Color(15, 20, 30), nullptr);
 
-        // --- Title (centered, top) ---
-        sfText_info_t titleInfo = {
-            .text = "Motors, Actuators and Wheels",
-            .position = {ctx.windowWidth / 2.f, 140.f},
-            .font = ctx.font,
-            .font_size = 60,
-            .fill_color = sf::Color(220, 230, 255, static_cast<std::uint8_t>(255 * alpha))
-        };
-        drawTextCentered(window, titleInfo);
-
-        // --- Names (centered, below title) ---
-        const std::array<std::string, 3> names = {"John Doe", "Jane Smith", "Bob Johnson"};
-        float yNames = 220.f;
-        for (int i = 0; i < 3; ++i) {
-            sfText_info_t nameInfo = {
-                .text = names[i],
-                .position = {ctx.windowWidth / 2.f, yNames + i * 40.f},
-                .font = ctx.font,
-                .font_size = 28,
-                .fill_color = sf::Color(180, 200, 220, static_cast<std::uint8_t>(200 * alpha))
-            };
-            drawTextCentered(window, nameInfo);
-        }
+        window.draw(title);       
+        window.draw(names);
 
         // --- Animated objects with labels ---
-
-        // Helper lambda to draw a shape with alpha
-        auto drawShape = [&](auto& shape) {
-            auto copy = shape;
-            // Apply alpha to fill color
-            sf::Color col = copy.getFillColor();
-            col.a = static_cast<std::uint8_t>(255 * alpha);
-            copy.setFillColor(col);
-            // If circle, also outline
-            if constexpr (std::is_same_v<std::decay_t<decltype(shape)>, sf::CircleShape>) {
-                sf::Color outline = copy.getOutlineColor();
-                outline.a = static_cast<std::uint8_t>(255 * alpha);
-                copy.setOutlineColor(outline);
-            }
-            window.draw(copy);
-        };
-
         // Motor
-        drawShape(motorBody);
-        drawShape(motorShaft);
+        window.draw(motorBody);
+        window.draw(motorShaft);
 
         // Actuator
-        drawShape(actuatorBase);
-        drawShape(actuatorPiston);
+        window.draw(actuatorBase);
+        window.draw(actuatorPiston);
 
         // Wheel
-        drawShape(wheelBody);
+        window.draw(wheelBody);
         for (const auto& spoke : wheelSpokes) {
-            drawShape(spoke);
+            window.draw(spoke);
         }
+
+        // draw the closing rect
+        window.draw(border);
     }
 };
 
+
+class WhatIsAMotor:public Slide {
+public:
+    sf::Text title;
+
+    // exit animation                              vert per corner   num of corner   outer and inner corner       extra to close it
+    static constexpr unsigned int border_quality = 16               * 4             * 2                           + 2;
+    sf::VertexArray border {sf::PrimitiveType::TriangleStrip, border_quality};
+
+    float border_progress = 0;
+
+
+    WhatIsAMotor(Context& ctx):title{ctx.font, "What is a Motor?", 60} {
+        // --- Title (centered, top) ---
+        title.setLineAlignment(sf::Text::LineAlignment::Left);
+        title.setFillColor(color_4);
+        title.setOrigin(title.getGlobalBounds().getCenter());
+        title.setPosition({ctx.windowWidth / 2.f, 140.f});
+        
+        onStart_update(ctx, 0.001);
+    }
+    bool onStart_update(Context& ctx,float dt) override {
+        stable_update(ctx,dt);
+
+        constexpr float duration = 0.8;
+
+        const double progress_normal = Interpolation::EasingFunc::easeInExponential(border_progress / duration);
+        border_progress += dt;
+
+
+        const sf::Vector2f top_left        = {
+            (float)std::lerp(-10, 0, progress_normal),
+            (float)std::lerp(-10, 0, progress_normal)};
+
+        const sf::Vector2f bottom_right    = {
+            (float)std::lerp(0, ctx.windowWidth  + 10, progress_normal),
+            (float)std::lerp(0, ctx.windowHeight + 10, progress_normal)};
+        const sf::FloatRect inner_box_bound = {top_left, bottom_right - top_left};
+        
+        constexpr float outside_left = -90000.f;
+        const     float thickness = top_left.x - outside_left;
+        //                             vert array,   vert count ,        corner radius            , border thikcness, pos and size   , inner  , outer color
+        MEU::Shape::CreateRoundedRectBorder(border, border_quality, inner_box_bound.size.x / 4.f, thickness       , inner_box_bound, color_0, color_0);
+
+        // exit when progress is done
+        if (border_progress >= duration) {
+            border_progress = 0;
+            border.clear();
+            border.resize(border_quality);
+            return true;
+        }
+        return false;
+    }
+    bool onExit_update(Context& ctx, float dt) override {
+        stable_update(ctx,dt);
+
+        constexpr float duration = 1.3;
+
+        const double progress_normal = Interpolation::EasingFunc::easeOutExponential(border_progress / duration);
+        border_progress += dt;
+
+
+        const sf::Vector2f top_left        = {
+            (float)std::lerp(-10, ctx.windowWidth + 10, progress_normal),
+            (float)std::lerp(-10, ctx.windowHeight + 10, progress_normal)};
+
+        const sf::Vector2f bottom_right    = {
+            (float)std::lerp(ctx.windowWidth  + 10, ctx.windowWidth, progress_normal),
+            (float)std::lerp(ctx.windowHeight + 10, ctx.windowHeight, progress_normal)};
+        const sf::FloatRect inner_box_bound = {top_left, bottom_right - top_left};
+        
+        constexpr float outside_left = -900.f;
+        const     float thickness = top_left.x - outside_left;
+        //                             vert array,   vert count ,        corner radius            , border thikcness, pos and size   , inner  , outer color
+        MEU::Shape::CreateRoundedRectBorder(border, border_quality, inner_box_bound.size.x / 4.f, thickness       , inner_box_bound, color_0, color_0);
+
+        // exit when progress is done
+        if (border_progress >= duration) {
+            border_progress = 0;
+            border.clear();
+            border.resize(border_quality);
+            return true;
+        }
+        return false;
+    }
+    void stable_update(Context&,float)override{}
+    void draw(sf::RenderWindow&window,const Context&ctx)const override {
+        drawBackground(window,color_bg);
+
+        window.draw(title);
+        window.draw(border);
+    }
+};
+
+class BrushedDCMotors:public Slide {
+public:
+    sf::Text title, desc;
+
+    // exit animation                              vert per corner   num of corner   outer and inner corner       extra to close it
+    static constexpr unsigned int border_quality = 16               * 4             * 2                           + 2;
+    sf::VertexArray border {sf::PrimitiveType::TriangleStrip, border_quality};
+
+    float border_progress = 0;
+
+    BrushedDCMotors(Context& ctx):title{ctx.font, "Brushed DC Motors", 60},desc{ctx.font, "Shunt\nSeries\nCompound", 40} {
+        // --- Title (centered, top) ---
+        title.setLineAlignment(sf::Text::LineAlignment::Left);
+        title.setFillColor(color_4);
+        title.setOrigin({0,0});
+        title.setPosition({25,30});
+
+        desc.setLineAlignment(sf::Text::LineAlignment::Left);
+        desc.setFillColor(color_3);
+        desc.setOrigin({0,0});
+        const auto title_bound = title.getGlobalBounds();
+        desc.setPosition({25, 25 + title_bound.size.y + title_bound.position.y});
+
+        onStart_update(ctx, 0.001);
+    }
+    bool onStart_update(Context& ctx,float dt) override {
+        stable_update(ctx,dt);
+
+        constexpr float duration = 0.8;
+
+        const double progress_normal = Interpolation::EasingFunc::easeInExponential(border_progress / duration);
+        border_progress += dt;
+
+
+        const sf::Vector2f top_left        = {
+            (float)std::lerp(-10, 0, progress_normal),
+            (float)std::lerp(-10, 0, progress_normal)};
+
+        const sf::Vector2f bottom_right    = {
+            (float)std::lerp(0, ctx.windowWidth  + 10, progress_normal),
+            (float)std::lerp(0, ctx.windowHeight + 10, progress_normal)};
+        const sf::FloatRect inner_box_bound = {top_left, bottom_right - top_left};
+        
+        constexpr float outside_left = -90000.f;
+        const     float thickness = top_left.x - outside_left;
+        //                             vert array,   vert count ,        corner radius            , border thikcness, pos and size   , inner  , outer color
+        MEU::Shape::CreateRoundedRectBorder(border, border_quality, inner_box_bound.size.x / 4.f, thickness       , inner_box_bound, color_0, color_0);
+
+        // exit when progress is done
+        if (border_progress >= duration) {
+            border_progress = 0;
+            border.clear();
+            border.resize(border_quality);
+            return true;
+        }
+        return false;
+    }
+    bool onExit_update(Context& ctx, float dt) override {
+        stable_update(ctx,dt);
+
+        constexpr float duration = 1.3;
+
+        const double progress_normal = Interpolation::EasingFunc::easeOutExponential(border_progress / duration);
+        border_progress += dt;
+
+
+        const sf::Vector2f top_left        = {
+            (float)std::lerp(-10, ctx.windowWidth + 10, progress_normal),
+            (float)std::lerp(-10, ctx.windowHeight + 10, progress_normal)};
+
+        const sf::Vector2f bottom_right    = {
+            (float)std::lerp(ctx.windowWidth  + 10, ctx.windowWidth, progress_normal),
+            (float)std::lerp(ctx.windowHeight + 10, ctx.windowHeight, progress_normal)};
+        const sf::FloatRect inner_box_bound = {top_left, bottom_right - top_left};
+        
+        constexpr float outside_left = -900.f;
+        const     float thickness = top_left.x - outside_left;
+        //                             vert array,   vert count ,        corner radius            , border thikcness, pos and size   , inner  , outer color
+        MEU::Shape::CreateRoundedRectBorder(border, border_quality, inner_box_bound.size.x / 4.f, thickness       , inner_box_bound, color_0, color_0);
+
+        // exit when progress is done
+        if (border_progress >= duration) {
+            border_progress = 0;
+            border.clear();
+            border.resize(border_quality);
+            return true;
+        }
+        return false;
+    }
+    void stable_update(Context&,float)override{}
+    void draw(sf::RenderWindow&window,const Context&ctx)const override {
+        drawBackground(window,color_bg);
+
+        window.draw(title);
+        window.draw(desc);
+
+        window.draw(border);
+    }
+};
+
+
+
+
+class BlankSLide:public Slide{public:BlankSLide(){}bool onStart_update(Context&,float)override{return true;};bool onExit_update(Context&,float)override{return true;}void stable_update(Context&,float)override{}void draw(sf::RenderWindow&window,const Context&ctx)const override{drawBackground(window,color_0);}};
 // ----------------------------------------------------------------------------
 // Slide loader
 // ----------------------------------------------------------------------------
 void load_slides(Presentation &presentation) {
-    presentation.addSlide(std::make_unique<Introduction>());
+    //////////// PATRIK ///////////// 
+    presentation.addSlide(std::make_unique<Introduction>(presentation.getContext()));
+    presentation.addSlide(std::make_unique<WhatIsAMotor>(presentation.getContext()));
+    presentation.addSlide(std::make_unique<BrushedDCMotors>(presentation.getContext()));
+    
+    //////////// ME //////////////
+
+    /////////// ROMILY //////////////
 }

@@ -28,8 +28,8 @@ void process_event(sf::RenderWindow& window, Presentation& presentation) {
 // ----------------------------------------------------------------------------
 int main() {
     sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
-    sf::RenderWindow window(desktop, "DeepSeek Presentation", sf::State::Fullscreen);
-    // window.setFramerateLimit(60);
+    sf::RenderWindow window(desktop, "Presentation", sf::State::Fullscreen);
+    window.setFramerateLimit(60);
 
     Presentation presentation;
     Context& ctx = presentation.getContext();
@@ -46,17 +46,18 @@ int main() {
     presentation.start();
 
     sf::Clock clock;
+    unsigned int counter = 0;
     while (window.isOpen()) {
         float dt = clock.restart().asSeconds();
-        printf("%f\n", 1.f / dt);
+        if (( counter++ % 10) == 0) {printf("~%.03f fps\r", 1.f / dt); fflush(stdout);}
         process_event(window, presentation);
-        
 
-        window.clear();
         presentation.update(dt);
+        window.clear();
         presentation.draw(window);
         window.display();
     }
-
+   
+    printf("\n");
     return 0;
 }
