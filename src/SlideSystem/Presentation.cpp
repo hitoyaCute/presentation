@@ -4,8 +4,6 @@
 // Public methods
 // ----------------------------------------------------------------------------
 
-static bool has_to_draw_next = 0;
-
 Context& Presentation::getContext() {
     return ctx;
 }
@@ -61,7 +59,6 @@ void Presentation::update(float dt) {
             // Call exit update on current slide
             if (currentIndex < slides.size()) {
                 bool done = slides[currentIndex]->onExit_update(ctx, dt);
-                has_to_draw_next = done;
                 if (done) {
                     // Exit complete – switch to entering new slide
                     state = State::Entering;
@@ -102,10 +99,6 @@ void Presentation::draw(sf::RenderWindow& window) {
         // Draw current slide
         if (currentIndex < slides.size())
             slides[currentIndex]->draw(window, ctx);
-        if (has_to_draw_next and nextIndex < slides.size()) {
-            has_to_draw_next = 0;
-            slides[nextIndex]->draw(window, ctx);
-        }
     } else if (state == State::Entering) {
         // Draw the new slide (which is now becoming active)
         if (nextIndex < slides.size())
